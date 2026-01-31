@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -15,6 +15,7 @@ export function RealtimeDetection() {
     const [hasPermission, setHasPermission] = useState(false);
     const [isDetecting, setIsDetecting] = useState(false);
     const [detectionResult, setDetectionResult] = useState<DetectScamMessageOutput | null>(null);
+    const [isRateLimited, setIsRateLimited] = useState(false);
     
     const recognitionRef = useRef<SpeechRecognition | null>(null);
     const audioContextRef = useRef<AudioContext | null>(null);
@@ -61,7 +62,11 @@ export function RealtimeDetection() {
         oscillator.stop(audioContextRef.current.currentTime + 0.2);
     };
 
-    const analyzeTranscript = async () => {
+    const analyzeTranscript = useCallback(async () => {
+        if (isRateLimited) {
+            return;
+        }
+
         const textToAnalyze = finalTranscriptRef.current.trim();
         
         if (textToAnalyze) {
@@ -80,12 +85,14 @@ export function RealtimeDetection() {
                         title: "Analysis paused",
                         description: "You've exceeded the request limit. Please wait a moment.",
                     });
+                    setIsRateLimited(true);
+                    setTimeout(() => setIsRateLimited(false), 60000);
                 }
             } finally {
                 setIsDetecting(false);
             }
         }
-    };
+    }, [isRateLimited, toast]);
 
     // Setup speech recognition
     useEffect(() => {
@@ -157,8 +164,7 @@ export function RealtimeDetection() {
                 clearTimeout(debounceTimeoutRef.current);
             }
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [toast]);
+    }, [toast, analyzeTranscript]);
 
 
     const handleToggleListening = () => {
@@ -205,23 +211,41 @@ export function RealtimeDetection() {
                     <hr/>
                     <div className="space-y-2">
                         <h4 className="font-semibold">Analysis</h4>
-                        {isDetecting && <div className="flex items-center text-sm text-muted-foreground"><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Analyzing...</div>}
-                        {detectionResult && !isDetecting && (
-                            <div className="space-y-2">
-                                 <div className="flex items-center gap-2">
-                                    <span className="font-medium">Status:</span>
-                                    {detectionResult.isScam ? (
-                                        <Badge variant="destructive">Scam Detected</Badge>
-                                    ) : (
-                                        <Badge variant="secondary">Looks Safe</Badge>
-                                    )}
-                                </div>
-                                {detectionResult.isScam && (
-                                     <p className="text-sm text-muted-foreground">{detectionResult.reason}</p>
-                                )}
-                            </div>
-                        )}
-                        {!isDetecting && !detectionResult && <p className="text-sm text-muted-foreground">Waiting for speech to analyze...</p>}
+                        {(() => {
+                            if (isRateLimited) {
+                                return (
+                                    <div className="flex items-center text-sm text-accent">
+                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                        Rate limit reached. Analysis will resume shortly.
+                                    </div>
+                                );
+                            }
+                            if (isDetecting) {
+                                return (
+                                    <div className="flex items-center text-sm text-muted-foreground">
+                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Analyzing...
+                                    </div>
+                                );
+                            }
+                            if (detectionResult) {
+                                return (
+                                    <div className="space-y-2">
+                                        <div className="flex items-center gap-2">
+                                            <span className="font-medium">Status:</span>
+                                            {detectionResult.isScam ? (
+                                                <Badge variant="destructive">Scam Detected</Badge>
+                                            ) : (
+                                                <Badge variant="secondary">Looks Safe</Badge>
+                                            )}
+                                        </div>
+                                        {detectionResult.isScam && (
+                                            <p className="text-sm text-muted-foreground">{detectionResult.reason}</p>
+                                        )}
+                                    </div>
+                                );
+                            }
+                            return <p className="text-sm text-muted-foreground">Waiting for speech to analyze...</p>;
+                        })()}
                     </div>
                 </div>
             </CardContent>
