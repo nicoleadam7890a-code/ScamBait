@@ -8,14 +8,6 @@ import { Mic, MicOff, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { detectScamMessage, DetectScamMessageOutput } from '@/ai/flows/detect-scam-messages';
 
-// For speech recognition, check for window object to avoid SSR issues.
-let recognition: SpeechRecognition | null = null;
-if (typeof window !== 'undefined' && ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window)) {
-    const SpeechRecognition = window.SpeechRecognition || (window as any).webkitSpeechRecognition;
-    recognition = new SpeechRecognition();
-    recognition.continuous = true;
-    recognition.interimResults = true;
-}
 
 export function RealtimeDetection() {
     const [isListening, setIsListening] = useState(false);
@@ -23,7 +15,11 @@ export function RealtimeDetection() {
     const [hasPermission, setHasPermission] = useState(false);
     const [isDetecting, setIsDetecting] = useState(false);
     const [detectionResult, setDetectionResult] = useState<DetectScamMessageOutput | null>(null);
+    
+    const recognitionRef = useRef<SpeechRecognition | null>(null);
     const audioContextRef = useRef<AudioContext | null>(null);
+    const finalTranscriptRef = useRef<string>('');
+    
     const { toast } = useToast();
 
     // Request microphone permission
@@ -40,18 +36,14 @@ export function RealtimeDetection() {
             });
     }, [toast]);
     
-    // Web Audio API for sound
-    useEffect(() => {
-        if (typeof window !== 'undefined' && !audioContextRef.current) {
-            audioContextRef.current = new window.AudioContext();
-        }
-        return () => {
-            audioContextRef.current?.close();
-        }
-    }, []);
-
     const playPopSound = () => {
-        if (!audioContextRef.current) return;
+        if (!audioContextRef.current) {
+             if (typeof window !== 'undefined') {
+                audioContextRef.current = new window.AudioContext();
+             } else {
+                 return;
+             }
+        }
         const oscillator = audioContextRef.current.createOscillator();
         const gainNode = audioContextRef.current.createGain();
 
@@ -67,7 +59,77 @@ export function RealtimeDetection() {
         oscillator.stop(audioContextRef.current.currentTime + 0.2);
     };
 
+    // Setup speech recognition
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+
+        if ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window) {
+            const SpeechRecognition = window.SpeechRecognition || (window as any).webkitSpeechRecognition;
+            recognitionRef.current = new SpeechRecognition();
+            const recognition = recognitionRef.current;
+            
+            if (recognition) {
+                recognition.continuous = true;
+                recognition.interimResults = true;
+
+                recognition.onstart = () => {
+                    setIsListening(true);
+                };
+
+                recognition.onend = () => {
+                    setIsListening(false);
+                };
+
+                recognition.onerror = (event) => {
+                    console.error('Speech recognition error:', event.error);
+                    toast({ variant: 'destructive', title: 'Recognition Error', description: `An error occurred: ${event.error}` });
+                    setIsListening(false);
+                };
+
+                recognition.onresult = async (event) => {
+                    let interimTranscript = '';
+                    for (let i = event.resultIndex; i < event.results.length; ++i) {
+                        if (event.results[i].isFinal) {
+                            finalTranscriptRef.current += event.results[i][0].transcript + ' ';
+                        } else {
+                            interimTranscript += event.results[i][0].transcript;
+                        }
+                    }
+                    
+                    setTranscript(finalTranscriptRef.current + interimTranscript);
+
+                    if (event.results[event.results.length - 1].isFinal) {
+                        const textToAnalyze = finalTranscriptRef.current.trim();
+                        finalTranscriptRef.current = ''; // Reset for next utterance
+                        
+                        if (textToAnalyze) {
+                            setIsDetecting(true);
+                            try {
+                                const result = await detectScamMessage({ message: textToAnalyze });
+                                setDetectionResult(result);
+                                if (result.isScam && result.confidence > 0.7) {
+                                    playPopSound();
+                                }
+                            } catch (error) {
+                                console.error("Error detecting scam:", error);
+                            } finally {
+                                setIsDetecting(false);
+                            }
+                        }
+                    }
+                };
+            }
+        }
+
+        return () => {
+            recognitionRef.current?.stop();
+            audioContextRef.current?.close();
+        };
+    }, [toast]);
+
+
     const handleToggleListening = () => {
+        const recognition = recognitionRef.current;
         if (!recognition) {
             toast({ variant: 'destructive', title: 'Not Supported', description: 'Speech recognition is not supported in this browser.' });
             return;
@@ -75,75 +137,12 @@ export function RealtimeDetection() {
         if (isListening) {
             recognition.stop();
         } else {
+            finalTranscriptRef.current = '';
             setTranscript('');
             setDetectionResult(null);
             recognition.start();
         }
     };
-    
-    useEffect(() => {
-        if (!recognition) return;
-
-        recognition.onstart = () => {
-            setIsListening(true);
-        };
-
-        recognition.onend = () => {
-            setIsListening(false);
-        };
-
-        recognition.onerror = (event) => {
-            console.error('Speech recognition error:', event.error);
-            toast({ variant: 'destructive', title: 'Recognition Error', description: `An error occurred: ${event.error}` });
-            setIsListening(false);
-        };
-
-        let finalTranscript = '';
-        recognition.onresult = async (event) => {
-            let interimTranscript = '';
-            for (let i = event.resultIndex; i < event.results.length; ++i) {
-                if (event.results[i].isFinal) {
-                    finalTranscript += event.results[i][0].transcript + ' ';
-                } else {
-                    interimTranscript += event.results[i][0].transcript;
-                }
-            }
-            
-            const currentTranscript = finalTranscript + interimTranscript;
-            setTranscript(currentTranscript);
-
-            // Debounce or trigger on sentence end
-            if (event.results[event.results.length - 1].isFinal) {
-                setIsDetecting(true);
-                try {
-                    const result = await detectScamMessage({ message: finalTranscript });
-                    setDetectionResult(result);
-                    if (result.isScam && result.confidence > 0.7) {
-                        playPopSound();
-                    }
-                } catch (error) {
-                    console.error("Error detecting scam:", error);
-                } finally {
-                    setIsDetecting(false);
-                    // Reset final transcript for next detection chunk
-                    finalTranscript = '';
-                }
-            }
-        };
-
-        // Cleanup on component unmount
-        return () => {
-            if (recognition) {
-                recognition.onstart = null;
-                recognition.onend = null;
-                recognition.onerror = null;
-                recognition.onresult = null;
-                if(isListening) {
-                    recognition.stop();
-                }
-            }
-        };
-    }, [isListening, toast]);
 
 
     return (
@@ -162,7 +161,7 @@ export function RealtimeDetection() {
                     <div>
                         <h4 className="font-semibold">Live Transcript</h4>
                         <p className="text-sm text-muted-foreground italic min-h-[40px]">
-                            {isListening ? transcript || "Speak into your microphone..." : "Start listening to see the transcript."}
+                            {transcript || (isListening ? "Speak into your microphone..." : "Start listening to see the transcript.")}
                         </p>
                     </div>
                     <hr/>
