@@ -19,6 +19,7 @@ export function RealtimeDetection() {
     const recognitionRef = useRef<SpeechRecognition | null>(null);
     const audioContextRef = useRef<AudioContext | null>(null);
     const finalTranscriptRef = useRef<string>('');
+    const userStoppedListening = useRef(false);
     
     const { toast } = useToast();
 
@@ -78,11 +79,27 @@ export function RealtimeDetection() {
 
                 recognition.onend = () => {
                     setIsListening(false);
+                    if (!userStoppedListening.current) {
+                        // If it stopped for some other reason (e.g. timeout), restart it.
+                        recognitionRef.current?.start();
+                    }
                 };
 
-                recognition.onerror = (event) => {
+                recognition.onerror = (event: any) => {
+                    // Don't show an error for "no-speech" - it's common and we just restart.
+                    if (event.error === 'no-speech' || event.error === 'aborted') {
+                        return;
+                    }
+                    
                     console.error('Speech recognition error:', event.error);
-                    toast({ variant: 'destructive', title: 'Recognition Error', description: `An error occurred: ${event.error}` });
+                    
+                    if (event.error === 'not-allowed') {
+                        toast({ variant: 'destructive', title: 'Microphone Access Denied', description: 'Please enable microphone permissions in your browser settings.' });
+                    } else {
+                        toast({ variant: 'destructive', title: 'Recognition Error', description: `An error occurred: ${event.error}` });
+                    }
+                    
+                    userStoppedListening.current = true;
                     setIsListening(false);
                 };
 
@@ -122,6 +139,7 @@ export function RealtimeDetection() {
         }
 
         return () => {
+            userStoppedListening.current = true;
             recognitionRef.current?.stop();
             audioContextRef.current?.close();
         };
@@ -135,8 +153,10 @@ export function RealtimeDetection() {
             return;
         }
         if (isListening) {
+            userStoppedListening.current = true;
             recognition.stop();
         } else {
+            userStoppedListening.current = false;
             finalTranscriptRef.current = '';
             setTranscript('');
             setDetectionResult(null);
