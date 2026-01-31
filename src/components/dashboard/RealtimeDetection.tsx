@@ -20,6 +20,7 @@ export function RealtimeDetection() {
     const audioContextRef = useRef<AudioContext | null>(null);
     const finalTranscriptRef = useRef<string>('');
     const userStoppedListening = useRef(false);
+    const debounceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     
     const { toast } = useToast();
 
@@ -60,6 +61,32 @@ export function RealtimeDetection() {
         oscillator.stop(audioContextRef.current.currentTime + 0.2);
     };
 
+    const analyzeTranscript = async () => {
+        const textToAnalyze = finalTranscriptRef.current.trim();
+        
+        if (textToAnalyze) {
+            setIsDetecting(true);
+            try {
+                const result = await detectScamMessage({ message: textToAnalyze });
+                setDetectionResult(result);
+                if (result.isScam && result.confidence > 0.7) {
+                    playPopSound();
+                }
+            } catch (error) {
+                console.error("Error detecting scam:", error);
+                 if (error instanceof Error && error.message.includes('429')) {
+                    toast({
+                        variant: "destructive",
+                        title: "Analysis paused",
+                        description: "You've exceeded the request limit. Please wait a moment.",
+                    });
+                }
+            } finally {
+                setIsDetecting(false);
+            }
+        }
+    };
+
     // Setup speech recognition
     useEffect(() => {
         if (typeof window === 'undefined') return;
@@ -80,13 +107,11 @@ export function RealtimeDetection() {
                 recognition.onend = () => {
                     setIsListening(false);
                     if (!userStoppedListening.current) {
-                        // If it stopped for some other reason (e.g. timeout), restart it.
                         recognitionRef.current?.start();
                     }
                 };
 
                 recognition.onerror = (event: any) => {
-                    // Don't show an error for common, recoverable issues. The onend handler will restart it.
                     if (event.error === 'no-speech' || event.error === 'aborted' || event.error === 'network') {
                         return;
                     }
@@ -103,7 +128,11 @@ export function RealtimeDetection() {
                     setIsListening(false);
                 };
 
-                recognition.onresult = async (event) => {
+                recognition.onresult = (event) => {
+                    if (debounceTimeoutRef.current) {
+                        clearTimeout(debounceTimeoutRef.current);
+                    }
+
                     let interimTranscript = '';
                     for (let i = event.resultIndex; i < event.results.length; ++i) {
                         if (event.results[i].isFinal) {
@@ -114,26 +143,8 @@ export function RealtimeDetection() {
                     }
                     
                     setTranscript(finalTranscriptRef.current + interimTranscript);
-
-                    if (event.results[event.results.length - 1].isFinal) {
-                        const textToAnalyze = finalTranscriptRef.current.trim();
-                        finalTranscriptRef.current = ''; // Reset for next utterance
-                        
-                        if (textToAnalyze) {
-                            setIsDetecting(true);
-                            try {
-                                const result = await detectScamMessage({ message: textToAnalyze });
-                                setDetectionResult(result);
-                                if (result.isScam && result.confidence > 0.7) {
-                                    playPopSound();
-                                }
-                            } catch (error) {
-                                console.error("Error detecting scam:", error);
-                            } finally {
-                                setIsDetecting(false);
-                            }
-                        }
-                    }
+                    
+                    debounceTimeoutRef.current = setTimeout(analyzeTranscript, 1500);
                 };
             }
         }
@@ -142,7 +153,11 @@ export function RealtimeDetection() {
             userStoppedListening.current = true;
             recognitionRef.current?.stop();
             audioContextRef.current?.close();
+            if (debounceTimeoutRef.current) {
+                clearTimeout(debounceTimeoutRef.current);
+            }
         };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [toast]);
 
 
@@ -154,6 +169,9 @@ export function RealtimeDetection() {
         }
         if (isListening) {
             userStoppedListening.current = true;
+            if (debounceTimeoutRef.current) {
+                clearTimeout(debounceTimeoutRef.current);
+            }
             recognition.stop();
         } else {
             userStoppedListening.current = false;
