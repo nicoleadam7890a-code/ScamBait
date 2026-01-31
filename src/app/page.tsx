@@ -2,11 +2,16 @@
 
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
+
 import { detectScamMessage, DetectScamMessageOutput } from "@/ai/flows/detect-scam-messages";
+import { engageScammer } from "@/ai/flows/engage-scammer";
+import { extractIntelligence, ExtractIntelligenceOutput } from "@/ai/flows/extract-intelligence";
 
 import { Header } from "@/components/dashboard/Header";
 import { MetricsCards } from "@/components/dashboard/MetricsCards";
 import { ScamAnalysis } from "@/components/dashboard/ScamAnalysis";
+import { AgenticEngagement } from "@/components/dashboard/AgenticEngagement";
+import { IntelligenceExtraction } from "@/components/dashboard/IntelligenceExtraction";
 
 const scamMessages = [
     "Congratulations! You've won a $1000 gift card. Click here to claim: http://bit.ly/not-a-real-link",
@@ -16,11 +21,24 @@ const scamMessages = [
     "Hey, it's an old friend. I lost my phone and wallet. Can you urgently send money to me? I'll pay you back as soon as I'm home.",
 ];
 
+type Message = {
+    role: 'user' | 'model';
+    content: string;
+};
+
 export default function DashboardPage() {
     const [incomingMessage, setIncomingMessage] = useState("");
     const [isDetecting, setIsDetecting] = useState(false);
     const [detectionResult, setDetectionResult] = useState<DetectScamMessageOutput | null>(null);
     const [scamsDetected, setScamsDetected] = useState(0);
+
+    const [conversation, setConversation] = useState<Message[]>([]);
+    const [isEngaging, setIsEngaging] = useState(false);
+    
+    const [intelligence, setIntelligence] = useState<ExtractIntelligenceOutput | null>(null);
+    const [isExtracting, setIsExtracting] = useState(false);
+    const [intelligenceExtractions, setIntelligenceExtractions] = useState(0);
+
     const { toast } = useToast();
 
     useEffect(() => {
@@ -28,8 +46,11 @@ export default function DashboardPage() {
     }, []);
 
     const handleFetchNewMessage = () => {
-        setIncomingMessage(scamMessages[Math.floor(Math.random() * scamMessages.length)]);
+        const newMessage = scamMessages[Math.floor(Math.random() * scamMessages.length)];
+        setIncomingMessage(newMessage);
         setDetectionResult(null);
+        setConversation([]);
+        setIntelligence(null);
     };
 
     const handleDetectScam = async () => {
@@ -39,11 +60,14 @@ export default function DashboardPage() {
         }
         setIsDetecting(true);
         setDetectionResult(null);
+        setConversation([]);
+        setIntelligence(null);
         try {
             const result = await detectScamMessage({ message: incomingMessage });
             setDetectionResult(result);
             if (result.isScam) {
                 setScamsDetected(prev => prev + 1);
+                setConversation([{ role: 'user', content: incomingMessage }]);
             }
         } catch (error) {
             console.error("Error detecting scam:", error);
@@ -52,14 +76,64 @@ export default function DashboardPage() {
             setIsDetecting(false);
         }
     };
+    
+    const handleEngageScammer = async () => {
+        if (conversation.length === 0) {
+            toast({ variant: "destructive", title: "No conversation to continue.", description: "Analyze a message first." });
+            return;
+        }
+
+        let currentHistory = [...conversation];
+        if (currentHistory.length > 0 && currentHistory[currentHistory.length - 1].role === 'model') {
+            const mockScammerReply: Message = { role: 'user', content: "ok sounds good what info do you need from me?" };
+            currentHistory.push(mockScammerReply);
+            setConversation(currentHistory);
+        }
+        
+        setIsEngaging(true);
+
+        try {
+            const result = await engageScammer({
+                history: currentHistory.slice(0, -1),
+                message: currentHistory[currentHistory.length - 1].content
+            });
+            const agentResponse: Message = { role: 'model', content: result.response };
+            setConversation(prev => [...prev, agentResponse]);
+        } catch (error) {
+            console.error("Error engaging scammer:", error);
+            toast({ variant: "destructive", title: "Engagement Failed", description: "Could not generate a response." });
+        } finally {
+            setIsEngaging(false);
+        }
+    };
+
+    const handleExtractIntelligence = async () => {
+        if (conversation.length < 2) {
+            toast({ variant: "destructive", title: "Not enough conversation", description: "Engage with the scammer first." });
+            return;
+        }
+        setIsExtracting(true);
+        try {
+            const result = await extractIntelligence({ conversation });
+            setIntelligence(result);
+            if (result.extractedInfo && result.extractedInfo.length > 0) {
+                setIntelligenceExtractions(prev => prev + result.extractedInfo.length);
+            }
+        } catch (error) {
+            console.error("Error extracting intelligence:", error);
+            toast({ variant: "destructive", title: "Extraction Failed", description: "Could not analyze the conversation." });
+        } finally {
+            setIsExtracting(false);
+        }
+    };
 
     return (
         <div className="flex min-h-screen w-full flex-col bg-background">
             <Header />
             <main className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-8">
-                <MetricsCards scamsDetected={scamsDetected} />
-                <div className="flex justify-center">
-                    <div className="w-full max-w-3xl">
+                <MetricsCards scamsDetected={scamsDetected} intelligenceExtractions={intelligenceExtractions} />
+                <div className="grid gap-4 md:gap-8 lg:grid-cols-3">
+                    <div className="lg:col-span-1 grid auto-rows-max gap-4 md:gap-8">
                         <ScamAnalysis
                             incomingMessage={incomingMessage}
                             setIncomingMessage={setIncomingMessage}
@@ -67,6 +141,18 @@ export default function DashboardPage() {
                             handleDetectScam={handleDetectScam}
                             isDetecting={isDetecting}
                             detectionResult={detectionResult}
+                        />
+                    </div>
+                    <div className="lg:col-span-2 grid auto-rows-max items-start gap-4 md:gap-8">
+                         <AgenticEngagement
+                            conversation={conversation}
+                            handleEngageScammer={handleEngageScammer}
+                            isEngaging={isEngaging}
+                         />
+                        <IntelligenceExtraction
+                            intelligence={intelligence}
+                            handleExtractIntelligence={handleExtractIntelligence}
+                            isExtracting={isExtracting}
                         />
                     </div>
                 </div>
