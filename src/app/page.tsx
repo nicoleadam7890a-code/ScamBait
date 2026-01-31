@@ -12,6 +12,7 @@ import { MetricsCards } from "@/components/dashboard/MetricsCards";
 import { ScamAnalysis } from "@/components/dashboard/ScamAnalysis";
 import { AgenticEngagement } from "@/components/dashboard/AgenticEngagement";
 import { IntelligenceExtraction } from "@/components/dashboard/IntelligenceExtraction";
+import { RealtimeDetection } from "@/components/dashboard/RealtimeDetection";
 
 const scamMessages = [
     "Congratulations! You've won a $1000 gift card. Click here to claim: http://bit.ly/not-a-real-link",
@@ -160,6 +161,7 @@ export default function DashboardPage() {
                             handleExtractIntelligence={handleExtractIntelligence}
                             isExtracting={isExtracting}
                         />
+                        <RealtimeDetection />
                     </div>
                 </div>
             </main>

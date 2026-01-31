@@ -35,11 +35,11 @@ const detectScamMessagePrompt = ai.definePrompt({
   name: 'detectScamMessagePrompt',
   input: {schema: DetectScamMessageInputSchema},
   output: {schema: DetectScamMessageOutputSchema},
-  prompt: `You are an expert in detecting scam messages. Analyze the following message and determine if it is a scam.
+  prompt: `You are an expert in detecting scams in real-time voice conversations. The following is a transcript of what a person is saying. Analyze it for scam indicators. The transcript may be incomplete.
 
-Message: {{{message}}}
+Transcript: {{{message}}}
 
-Respond in a JSON format that indicates whether the message is a scam, your confidence level (0 to 1), and the reason for your determination. Make sure to set the isScam, confidence and reason fields appropriately. Focus especially on requests for money, personal information or suspicious links, and other common scam indicators.`,
+Respond in a JSON format that indicates whether the message contains scam-like language, your confidence level (0 to 1), and the reason for your determination. Focus on urgency, requests for money or personal information, and other common verbal scam tactics.`,
 });
 
 const detectScamMessageFlow = ai.defineFlow(
