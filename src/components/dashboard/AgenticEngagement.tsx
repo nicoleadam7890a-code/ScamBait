@@ -2,7 +2,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Bot, Loader2, User } from "lucide-react";
+import { Bot, Loader2, User, Send } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
 
 type Message = {
     role: 'user' | 'model';
@@ -13,20 +14,26 @@ type AgenticEngagementProps = {
     conversation: Message[];
     handleEngageScammer: () => void;
     isEngaging: boolean;
+    userMessage: string;
+    setUserMessage: (message: string) => void;
+    handleSendMessage: () => void;
 };
 
 export function AgenticEngagement({
     conversation,
     handleEngageScammer,
-    isEngaging
+    isEngaging,
+    userMessage,
+    setUserMessage,
+    handleSendMessage
 }: AgenticEngagementProps) {
-    const lastMessageIsModel = conversation.length > 0 && conversation[conversation.length - 1].role === 'model';
+    const lastMessageIsUser = conversation.length > 0 && conversation[conversation.length - 1].role === 'user';
     
     return (
         <Card className="flex flex-col">
             <CardHeader>
                 <CardTitle>Agentic Engagement</CardTitle>
-                <CardDescription>Engage with the scammer to extract intelligence.</CardDescription>
+                <CardDescription>Engage with the scammer to extract intelligence. You can type replies as the scammer.</CardDescription>
             </CardHeader>
             <CardContent className="flex-grow flex flex-col gap-4">
                 <ScrollArea className="h-72 w-full rounded-md border p-4">
@@ -51,10 +58,34 @@ export function AgenticEngagement({
                         ))}
                     </div>
                 </ScrollArea>
-                <Button onClick={handleEngageScammer} disabled={isEngaging || conversation.length === 0} className="w-full">
-                    {isEngaging ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Bot className="mr-2 h-4 w-4" />}
-                    {lastMessageIsModel ? "Continue as Scammer (Mock)" : "Generate Agent Response"}
-                </Button>
+                {conversation.length > 0 && (
+                    <div className="flex flex-col gap-2">
+                        <div className="flex gap-2">
+                             <Textarea
+                                placeholder="Type your response as the scammer..."
+                                value={userMessage}
+                                onChange={(e) => setUserMessage(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' && !e.shiftKey) {
+                                    e.preventDefault();
+                                    handleSendMessage();
+                                  }
+                                }}
+                                className="flex-grow"
+                                rows={1}
+                            />
+                            <Button onClick={handleSendMessage} size="icon" disabled={!userMessage.trim()}>
+                                <Send className="h-4 w-4" />
+                                <span className="sr-only">Send</span>
+                            </Button>
+                        </div>
+
+                        <Button onClick={handleEngageScammer} disabled={isEngaging || !lastMessageIsUser} className="w-full">
+                            {isEngaging ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Bot className="mr-2 h-4 w-4" />}
+                            Generate Agent Response
+                        </Button>
+                    </div>
+                )}
             </CardContent>
         </Card>
     );

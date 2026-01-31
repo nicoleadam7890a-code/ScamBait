@@ -34,6 +34,7 @@ export default function DashboardPage() {
 
     const [conversation, setConversation] = useState<Message[]>([]);
     const [isEngaging, setIsEngaging] = useState(false);
+    const [userMessage, setUserMessage] = useState("");
     
     const [intelligence, setIntelligence] = useState<ExtractIntelligenceOutput | null>(null);
     const [isExtracting, setIsExtracting] = useState(false);
@@ -51,6 +52,7 @@ export default function DashboardPage() {
         setDetectionResult(null);
         setConversation([]);
         setIntelligence(null);
+        setUserMessage("");
     };
 
     const handleDetectScam = async () => {
@@ -62,6 +64,7 @@ export default function DashboardPage() {
         setDetectionResult(null);
         setConversation([]);
         setIntelligence(null);
+        setUserMessage("");
         try {
             const result = await detectScamMessage({ message: incomingMessage });
             setDetectionResult(result);
@@ -77,25 +80,25 @@ export default function DashboardPage() {
         }
     };
     
-    const handleEngageScammer = async () => {
-        if (conversation.length === 0) {
-            toast({ variant: "destructive", title: "No conversation to continue.", description: "Analyze a message first." });
-            return;
-        }
+    const handleSendMessage = () => {
+        if (!userMessage.trim()) return;
+        const newUserMessage: Message = { role: 'user', content: userMessage };
+        setConversation(prev => [...prev, newUserMessage]);
+        setUserMessage("");
+    };
 
-        let currentHistory = [...conversation];
-        if (currentHistory.length > 0 && currentHistory[currentHistory.length - 1].role === 'model') {
-            const mockScammerReply: Message = { role: 'user', content: "ok sounds good what info do you need from me?" };
-            currentHistory.push(mockScammerReply);
-            setConversation(currentHistory);
+    const handleEngageScammer = async () => {
+        if (conversation.length === 0 || conversation[conversation.length - 1].role !== 'user') {
+            toast({ variant: "destructive", title: "Cannot generate response.", description: "It's the agent's turn to speak or the conversation is empty." });
+            return;
         }
         
         setIsEngaging(true);
 
         try {
             const result = await engageScammer({
-                history: currentHistory.slice(0, -1),
-                message: currentHistory[currentHistory.length - 1].content
+                history: conversation.slice(0, -1),
+                message: conversation[conversation.length - 1].content
             });
             const agentResponse: Message = { role: 'model', content: result.response };
             setConversation(prev => [...prev, agentResponse]);
@@ -148,6 +151,9 @@ export default function DashboardPage() {
                             conversation={conversation}
                             handleEngageScammer={handleEngageScammer}
                             isEngaging={isEngaging}
+                            userMessage={userMessage}
+                            setUserMessage={setUserMessage}
+                            handleSendMessage={handleSendMessage}
                          />
                         <IntelligenceExtraction
                             intelligence={intelligence}
