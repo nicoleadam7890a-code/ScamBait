@@ -43,13 +43,9 @@ Your personality:
 - You sometimes use emojis.
 - You ask simple questions.
 
-Conversation History:
+Conversation History (the 'user' is the scammer, the 'model' is you):
 {{#each history}}
-{{#if (eq this.role 'user')}}
-Scammer: {{{this.content}}}
-{{else}}
-You: {{{this.content}}}
-{{/if}}
+{{this.role}}: {{{this.content}}}
 {{/each}}
 Scammer: {{{message}}}
 
