@@ -3,12 +3,10 @@
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { detectScamMessage, DetectScamMessageOutput } from "@/ai/flows/detect-scam-messages";
-import { engageScammer, EngageScammerOutput } from "@/ai/flows/engage-scammers-with-persona";
 
 import { Header } from "@/components/dashboard/Header";
 import { MetricsCards } from "@/components/dashboard/MetricsCards";
 import { ScamAnalysis } from "@/components/dashboard/ScamAnalysis";
-import { EngagementPanel } from "@/components/dashboard/EngagementPanel";
 
 const scamMessages = [
     "Congratulations! You've won a $1000 gift card. Click here to claim: http://bit.ly/not-a-real-link",
@@ -18,20 +16,11 @@ const scamMessages = [
     "Hey, it's an old friend. I lost my phone and wallet. Can you urgently send money to me? I'll pay you back as soon as I'm home.",
 ];
 
-export type ConversationTurn = {
-    role: "AI" | "Scammer";
-    message: string;
-};
-
 export default function DashboardPage() {
     const [incomingMessage, setIncomingMessage] = useState("");
     const [isDetecting, setIsDetecting] = useState(false);
-    const [isEngaging, setIsEngaging] = useState(false);
     const [detectionResult, setDetectionResult] = useState<DetectScamMessageOutput | null>(null);
-    const [conversation, setConversation] = useState<ConversationTurn[]>([]);
-    const [extractedInfo, setExtractedInfo] = useState<EngageScammerOutput['extractedInformation'] | null>(null);
     const [scamsDetected, setScamsDetected] = useState(0);
-    const [infoExtractedCount, setInfoExtractedCount] = useState(0);
     const { toast } = useToast();
 
     useEffect(() => {
@@ -41,8 +30,6 @@ export default function DashboardPage() {
     const handleFetchNewMessage = () => {
         setIncomingMessage(scamMessages[Math.floor(Math.random() * scamMessages.length)]);
         setDetectionResult(null);
-        setConversation([]);
-        setExtractedInfo(null);
     };
 
     const handleDetectScam = async () => {
@@ -52,8 +39,6 @@ export default function DashboardPage() {
         }
         setIsDetecting(true);
         setDetectionResult(null);
-        setConversation([]);
-        setExtractedInfo(null);
         try {
             const result = await detectScamMessage({ message: incomingMessage });
             setDetectionResult(result);
@@ -68,39 +53,13 @@ export default function DashboardPage() {
         }
     };
 
-    const handleEngageScammer = async () => {
-        if (!detectionResult || !detectionResult.isScam) {
-            toast({ variant: "destructive", title: "Cannot Engage", description: "Only engage with messages detected as scams." });
-            return;
-        }
-        setIsEngaging(true);
-        setConversation([]);
-        setExtractedInfo(null);
-        try {
-            const result = await engageScammer({ initialMessage: incomingMessage });
-            
-            setConversation(result.conversationHistory);
-            setExtractedInfo(result.extractedInformation);
-
-            const hasInfo = result.extractedInformation.bankAccountDetails || result.extractedInformation.upiIds?.length || result.extractedInformation.phishingLinks?.length;
-            if (hasInfo) {
-                setInfoExtractedCount(prev => prev + 1);
-            }
-        } catch (error) {
-            console.error("Error engaging scammer:", error);
-            toast({ variant: "destructive", title: "Engagement Failed", description: "The AI agent failed to engage with the scammer." });
-        } finally {
-            setIsEngaging(false);
-        }
-    };
-
     return (
         <div className="flex min-h-screen w-full flex-col bg-background">
             <Header />
             <main className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-8">
-                <MetricsCards scamsDetected={scamsDetected} infoExtractedCount={infoExtractedCount} />
-                <div className="grid gap-4 md:gap-8 lg:grid-cols-2 xl:grid-cols-3">
-                    <div className="xl:col-span-1">
+                <MetricsCards scamsDetected={scamsDetected} />
+                <div className="flex justify-center">
+                    <div className="w-full max-w-3xl">
                         <ScamAnalysis
                             incomingMessage={incomingMessage}
                             setIncomingMessage={setIncomingMessage}
@@ -108,15 +67,6 @@ export default function DashboardPage() {
                             handleDetectScam={handleDetectScam}
                             isDetecting={isDetecting}
                             detectionResult={detectionResult}
-                        />
-                    </div>
-                    <div className="xl:col-span-2">
-                        <EngagementPanel
-                            handleEngageScammer={handleEngageScammer}
-                            isEngaging={isEngaging}
-                            isScam={detectionResult?.isScam}
-                            conversation={conversation}
-                            extractedInfo={extractedInfo}
                         />
                     </div>
                 </div>
