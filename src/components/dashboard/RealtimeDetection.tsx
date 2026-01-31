@@ -86,8 +86,8 @@ export function RealtimeDetection() {
                 };
 
                 recognition.onerror = (event: any) => {
-                    // Don't show an error for "no-speech" - it's common and we just restart.
-                    if (event.error === 'no-speech' || event.error === 'aborted') {
+                    // Don't show an error for common, recoverable issues. The onend handler will restart it.
+                    if (event.error === 'no-speech' || event.error === 'aborted' || event.error === 'network') {
                         return;
                     }
                     
