@@ -77,31 +77,12 @@ export default function DashboardPage() {
         setConversation([]);
         setExtractedInfo(null);
         try {
-            // Using a mock response for engageScammer to avoid high latency in demo.
-            // In a real app, you would call `await engageScammer(...)`.
-            const mockEngagement: EngageScammerOutput = {
-                conversationHistory: [
-                    { role: 'AI', message: 'Hello, I received your message. How can I claim my prize?' },
-                    { role: 'Scammer', message: 'It is very simple sir. You just need to pay a small processing fee.' },
-                    { role: 'AI', message: 'Okay, how can I pay?' },
-                    { role: 'Scammer', message: 'You can send it to my UPI ID: scammer@okscam. Or my bank account: 1234567890, Bank of Scams.' },
-                    { role: 'AI', message: 'Is there a website where I can do this?' },
-                    { role: 'Scammer', message: 'Yes, please go to http://totally-not-a-scam.com/payment and enter your card details.' },
-                ],
-                extractedInformation: {
-                    bankAccountDetails: '1234567890, Bank of Scams',
-                    upiIds: ['scammer@okscam'],
-                    phishingLinks: ['http://totally-not-a-scam.com/payment'],
-                },
-            };
+            const result = await engageScammer({ initialMessage: incomingMessage });
             
-            // Simulate API delay
-            await new Promise(resolve => setTimeout(resolve, 2000));
-            
-            setConversation(mockEngagement.conversationHistory);
-            setExtractedInfo(mockEngagement.extractedInformation);
+            setConversation(result.conversationHistory);
+            setExtractedInfo(result.extractedInformation);
 
-            const hasInfo = mockEngagement.extractedInformation.bankAccountDetails || mockEngagement.extractedInformation.upiIds?.length || mockEngagement.extractedInformation.phishingLinks?.length;
+            const hasInfo = result.extractedInformation.bankAccountDetails || result.extractedInformation.upiIds?.length || result.extractedInformation.phishingLinks?.length;
             if (hasInfo) {
                 setInfoExtractedCount(prev => prev + 1);
             }
