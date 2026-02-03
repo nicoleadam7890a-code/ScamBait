@@ -75,7 +75,15 @@ export default function DashboardPage() {
             }
         } catch (error) {
             console.error("Error detecting scam:", error);
-            toast({ variant: "destructive", title: "Detection Failed", description: "Could not analyze the message." });
+            if (error instanceof Error && error.message.includes('429')) {
+                 toast({
+                    variant: "destructive",
+                    title: "Rate Limit Exceeded",
+                    description: "You've made too many requests. Please wait a moment before trying again.",
+                });
+            } else {
+                toast({ variant: "destructive", title: "Detection Failed", description: "Could not analyze the message." });
+            }
         } finally {
             setIsDetecting(false);
         }
@@ -105,7 +113,15 @@ export default function DashboardPage() {
             setConversation(prev => [...prev, agentResponse]);
         } catch (error) {
             console.error("Error engaging scammer:", error);
-            toast({ variant: "destructive", title: "Engagement Failed", description: "Could not generate a response." });
+            if (error instanceof Error && error.message.includes('429')) {
+                 toast({
+                    variant: "destructive",
+                    title: "Rate Limit Exceeded",
+                    description: "You've made too many requests. Please wait a moment before trying again.",
+                });
+            } else {
+                toast({ variant: "destructive", title: "Engagement Failed", description: "Could not generate a response." });
+            }
         } finally {
             setIsEngaging(false);
         }
@@ -125,7 +141,15 @@ export default function DashboardPage() {
             }
         } catch (error) {
             console.error("Error extracting intelligence:", error);
-            toast({ variant: "destructive", title: "Extraction Failed", description: "Could not analyze the conversation." });
+            if (error instanceof Error && error.message.includes('429')) {
+                 toast({
+                    variant: "destructive",
+                    title: "Rate Limit Exceeded",
+                    description: "You've made too many requests. Please wait a moment before trying again.",
+                });
+            } else {
+                toast({ variant: "destructive", title: "Extraction Failed", description: "Could not analyze the conversation." });
+            }
         } finally {
             setIsExtracting(false);
         }

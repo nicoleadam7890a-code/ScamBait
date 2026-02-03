@@ -151,7 +151,7 @@ export function RealtimeDetection() {
                     
                     setTranscript(finalTranscriptRef.current + interimTranscript);
                     
-                    debounceTimeoutRef.current = setTimeout(analyzeTranscript, 1500);
+                    debounceTimeoutRef.current = setTimeout(analyzeTranscript, 3000);
                 };
             }
         }
