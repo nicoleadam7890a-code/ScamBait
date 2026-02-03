@@ -214,7 +214,7 @@ export function RealtimeDetection() {
                         {(() => {
                             if (isRateLimited) {
                                 return (
-                                    <div className="flex items-center text-sm text-accent">
+                                    <div className="flex items-center text-sm text-destructive">
                                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                                         Rate limit reached. Analysis will resume shortly.
                                     </div>
