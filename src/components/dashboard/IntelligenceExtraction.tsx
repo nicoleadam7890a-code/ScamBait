@@ -2,8 +2,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Loader2 } from "lucide-react";
+import { Loader2, FileDown } from "lucide-react";
 import type { ExtractIntelligenceOutput } from "@/ai/flows/extract-intelligence";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+import { Separator } from "../ui/separator";
 
 type IntelligenceExtractionProps = {
     intelligence: ExtractIntelligenceOutput | null;
@@ -16,6 +19,47 @@ export function IntelligenceExtraction({
     handleExtractIntelligence,
     isExtracting,
 }: IntelligenceExtractionProps) {
+
+    const handleExportPdf = () => {
+        if (!intelligence) return;
+
+        const doc = new jsPDF();
+
+        // Title
+        doc.setFontSize(20);
+        doc.text("Scam Intelligence Report", 14, 22);
+
+        // Date
+        doc.setFontSize(10);
+        doc.text(`Report generated on: ${new Date().toLocaleString()}`, 14, 30);
+        
+        // Summary
+        doc.setFontSize(16);
+        doc.text("Scammer's Objective Summary:", 14, 45);
+        doc.setFontSize(12);
+        const summaryLines = doc.splitTextToSize(intelligence.summary, 180);
+        doc.text(summaryLines, 14, 52);
+        
+        const tableStartY = 52 + (summaryLines.length * 5) + 10;
+
+        // Extracted Data Table
+        if (intelligence.extractedInfo.length > 0) {
+            autoTable(doc, {
+                startY: tableStartY,
+                head: [['Type', 'Value', 'Confidence']],
+                body: intelligence.extractedInfo.map(info => [
+                    info.type,
+                    info.value,
+                    `${(info.confidence * 100).toFixed(0)}%`
+                ]),
+                theme: 'striped',
+                headStyles: { fillColor: [34, 34, 34] },
+            });
+        }
+
+        doc.save("scam-intelligence-report.pdf");
+    };
+
     return (
         <Card className="flex flex-col h-full">
             <CardHeader>
@@ -29,6 +73,11 @@ export function IntelligenceExtraction({
                 </Button>
                 {intelligence && (
                     <div className="space-y-4">
+                        <Button onClick={handleExportPdf} variant="outline" className="w-full">
+                            <FileDown className="mr-2 h-4 w-4" />
+                            Export Report as PDF
+                        </Button>
+                        <Separator />
                         <div>
                             <h4 className="font-semibold">Scammer Objective</h4>
                             <p className="text-sm text-muted-foreground">{intelligence.summary}</p>
