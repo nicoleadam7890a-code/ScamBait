@@ -45,11 +45,12 @@ export function IntelligenceExtraction({
         const tableStartY = 52 + (summaryLines.length * 5) + 10;
 
         // Extracted Data Table
-        if (intelligence.extractedInfo.length > 0) {
+        const extractedInfo = intelligence.extractedInfo ?? [];
+        if (extractedInfo.length > 0) {
             autoTable(doc, {
                 startY: tableStartY,
                 head: [['Type', 'Value', 'Confidence']],
-                body: intelligence.extractedInfo.map(info => [
+                body: extractedInfo.map(info => [
                     info.type,
                     info.value,
                     `${(info.confidence * 100).toFixed(0)}%`
@@ -86,7 +87,7 @@ export function IntelligenceExtraction({
                         </div>
                         <div>
                             <h4 className="font-semibold">Extracted Data</h4>
-                            {intelligence.extractedInfo.length > 0 ? (
+                            {(intelligence.extractedInfo?.length ?? 0) > 0 ? (
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
@@ -96,7 +97,7 @@ export function IntelligenceExtraction({
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
-                                        {intelligence.extractedInfo.map((info, index) => (
+                                        {intelligence.extractedInfo?.map((info, index) => (
                                             <TableRow key={index}>
                                                 <TableCell><Badge variant="secondary">{info.type}</Badge></TableCell>
                                                 <TableCell className="font-mono">{info.value}</TableCell>
